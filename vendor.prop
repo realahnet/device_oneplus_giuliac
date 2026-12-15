@@ -8,6 +8,7 @@ ro.audio.monitorRotation=true
 bluetooth.device.default_name=OnePlus Ace 5
 
 # Camera
+persist.vendor.camera.maxRAWSizes=55
 ro.vendor.oplus.market.enname=OnePlus Ace 5
 ro.vendor.oplus.market.name=OnePlus Ace 5
 
