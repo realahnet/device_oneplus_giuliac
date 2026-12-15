@@ -139,8 +139,7 @@ blob_fixups: blob_fixups_user_type = {
         .clear_symbol_version('AHardwareBuffer_lock')
         .clear_symbol_version('AHardwareBuffer_lockPlanes')
         .clear_symbol_version('AHardwareBuffer_release')
-        .clear_symbol_version('AHardwareBuffer_unlock')
-        .replace_needed('libui.so', 'libui-stock.so'),
+        .clear_symbol_version('AHardwareBuffer_unlock'),
     'odm/lib64/libarcsoft_high_dynamic_range_v4.so': blob_fixup()
         .clear_symbol_version('remote_handle_close')
         .clear_symbol_version('remote_handle_invoke')
@@ -172,20 +171,9 @@ blob_fixups: blob_fixups_user_type = {
         .regex_replace('NFC_DEBUG_ENABLED=1', 'NFC_DEBUG_ENABLED=0'),
     'odm/lib64/libImageWarpMask.so': blob_fixup()
         .fix_soname(),
-    (
-        'odm/lib64/camera/components/com.oplus.node.mvgsat.so',
-        'odm/lib64/camera/components/com.oplus.node.sstabphoto.so',
-        'odm/lib64/hw/camera.oemlayer.so',
-        'odm/lib64/libmvgcommon.so',
-        'odm/lib64/libsharebuffer_impl.so',
-        'vendor/lib64/camera/components/com.qti.node.dewarp.so',
-    ): blob_fixup()
-        .replace_needed('libui.so', 'libui-stock.so'),
     # true 50MP (8192x6144) sensor-blob repoint; see imx906_fullres_fixup()
     'odm/lib64/camera/com.qti.sensormodule.sunny_imx906.bin': blob_fixup()
         .call(imx906_fullres_fixup),
-    'vendor/lib64/libui-stock.so': blob_fixup()
-        .replace_needed('android.hardware.graphics.common-V4-ndk.so', 'android.hardware.graphics.common-V7-ndk.so'),
 
     'odm/bin/hw/vendor.oplus.hardware.biometrics.face@1.0-service_uff': blob_fixup()
         .add_needed('libbase_shim.so'),

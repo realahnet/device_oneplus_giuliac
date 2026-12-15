@@ -18,7 +18,6 @@ TARGET_SCREEN_HEIGHT := 2780
 TARGET_SCREEN_WIDTH := 1264
 
 # Camera
-$(call soong_config_set,libbinder,binder_vm_size_4mb,true)
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/camera/CameraHWConfiguration.config:$(TARGET_COPY_OUT_ODM)/etc/camera/CameraHWConfiguration.config
 
@@ -55,9 +54,6 @@ ifeq ($(TARGET_BUILD_GAPPS),true)
 else
     PRODUCT_PACKAGES += op8650OpenDeltaOverlayVanilla
 endif
-
-# OPlus Camera
-$(call inherit-product-if-exists, vendor/oplus/camera/giuliac/opluscamera.mk)
 
 # Overlays
 DEVICE_PACKAGE_OVERLAYS += \
