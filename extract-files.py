@@ -4,6 +4,9 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+import struct
+import zlib
+
 from extract_utils.fixups_blob import (
     blob_fixup,
     blob_fixups_user_type,
@@ -26,6 +29,67 @@ namespace_imports = [
 
 def lib_fixup_vendor_suffix(lib: str, partition: str, *args, **kwargs):
     return f'{lib}_{partition}' if partition == 'vendor' else None
+
+def imx906_fullres_fixup(ctx, file, file_path, *args, **kwargs):
+    # OP12-style true-50MP (8192x6144) enable for IMX906, mirroring the
+    # sm8650-common "full res" commit b76c304 on sunny_lyt808.bin.
+    #
+    # The v5.0.2 Chromatix container dedups 4-byte record values through one
+    # canonical node each. Record #472 (id 0x1da, f3 group 0xf7, 73 members)
+    # is the unique structural analogue of OP12's lyt808 rec#411: per-mode
+    # block [val=1][group member val=4][8B {0, 2.0f} record]. Stock shares
+    # the val=4 node (data rel 0x5bd7) with all 72 siblings; the fixup
+    # repoints ONLY this record's dataOff to the private zero node at
+    # data rel 0x5bf5 (+0x1e, the same geometric delta OP12 used:
+    # 0x5267 -> 0x5285), so it reads 0 without touching the other 72.
+    #
+    # Table entry: 16 B at file offset 0x2000 = {dataOff, size, f3, id}.
+    # data_base (last type-1 section) = 0x40244. Only that entry's low
+    # dataOff byte (0xd7 -> 0xf5) and the trailing CRC32 (LE over all
+    # preceding bytes) change. Fail-closed: refuses anything that is not the
+    # exact stock pre-state; no-op if already patched.
+    # See device/oneplus/giuliac/FULLRES_NOTES.md for the full analysis.
+    with open(file_path, 'rb') as f:
+        data = bytearray(f.read())
+
+    if len(data) != 477039 or not data.startswith(b'QTI Chromatix Header'):
+        raise ValueError(
+            f'{file_path}: not the expected stock IMX906 v5 blob '
+            f'(size {len(data)}, magic {bytes(data[:20])!r})'
+        )
+
+    crc_stored = struct.unpack('<I', data[-4:])[0]
+    crc_calc = zlib.crc32(bytes(data[:-4])) & 0xFFFFFFFF
+    if crc_stored != crc_calc:
+        raise ValueError(
+            f'{file_path}: stock CRC mismatch (stored {crc_stored:08x}, '
+            f'calc {crc_calc:08x})'
+        )
+
+    entry_off = 0x2000
+    data_base = 0x40244
+    entry = struct.unpack('<IIII', data[entry_off:entry_off + 16])
+
+    if entry == (0x5bf5, 4, 0xF7, 0x1DA):
+        return  # already patched
+
+    if entry != (0x5BD7, 4, 0xF7, 0x1DA):
+        raise ValueError(
+            f'{file_path}: unexpected table entry at {entry_off:#x}: '
+            f'{tuple(hex(x) for x in entry)}'
+        )
+
+    target = struct.unpack('<I', data[data_base + 0x5BF5:data_base + 0x5BF9])[0]
+    if target != 0:
+        raise ValueError(
+            f'{file_path}: repoint target node is not zero (u32={target})'
+        )
+
+    data[entry_off] = 0xF5
+    data[-4:] = struct.pack('<I', zlib.crc32(bytes(data[:-4])) & 0xFFFFFFFF)
+
+    with open(file_path, 'wb') as f:
+        f.write(data)
 
 lib_fixups: lib_fixups_user_type = {
     **lib_fixups,
@@ -117,6 +181,9 @@ blob_fixups: blob_fixups_user_type = {
         'vendor/lib64/camera/components/com.qti.node.dewarp.so',
     ): blob_fixup()
         .replace_needed('libui.so', 'libui-stock.so'),
+    # true 50MP (8192x6144) sensor-blob repoint; see imx906_fullres_fixup()
+    'odm/lib64/camera/com.qti.sensormodule.sunny_imx906.bin': blob_fixup()
+        .call(imx906_fullres_fixup),
     'vendor/lib64/libui-stock.so': blob_fixup()
         .replace_needed('android.hardware.graphics.common-V4-ndk.so', 'android.hardware.graphics.common-V7-ndk.so'),
 
